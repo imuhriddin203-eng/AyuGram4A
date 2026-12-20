@@ -38,45 +38,33 @@ jobs:
             python3 scripts/customize_phoenix.py
           fi
 
-      - name: Inspect build.gradle & Configure All Possible API Keys
+      - name: Create API_KEYS & Configure Phoenix Package
         env:
           SECRET_ID: ${{ secrets.API_ID }}
           SECRET_HASH: ${{ secrets.API_HASH }}
         run: |
-          echo "=== TMessagesProj/build.gradle 85-110 qatorlar ==="
-          sed -n '85,110p' TMessagesProj/build.gradle || true
-          echo "================================================"
-
           FINAL_ID="${SECRET_ID:-611335}"
           FINAL_HASH="${SECRET_HASH:-d524b414d21f4d37f08684b1df41ac9c}"
 
-          for prop_file in local.properties secrets.properties gradle.properties; do
-            cat <<EOF >> $prop_file
-          
+          # 1. TMessagesProj/build.gradle 87-qator kutayotgan aniq API_KEYS fayli
+          cat <<EOF > API_KEYS
           APP_ID=$FINAL_ID
-          APP_HASH=$FINAL_HASH
-          API_ID=$FINAL_ID
-          API_HASH=$FINAL_HASH
-          TELEGRAM_APP_ID=$FINAL_ID
-          TELEGRAM_APP_HASH=$FINAL_HASH
-          AYUGRAM_APP_ID=$FINAL_ID
-          AYUGRAM_APP_HASH=$FINAL_HASH
+          APP_HASH="$FINAL_HASH"
+          MAPS_V2_API="AIzaSyDummyPhoenixMapsKey12345"
+          SIGNING_KEY_STORE_PASSWORD=phoenix
+          SIGNING_KEY_ALIAS=phoenix
+          SIGNING_KEY_PASSWORD=phoenix
           EOF
-          done
 
-          find TMessagesProj -name "build.gradle*" -exec sed -i 's/com.radolyn.ayugram/uz.phoenix.messenger/g' {} +
+          # 2. Paket nomini alohida ilova (uz.phoenix.messenger) qilib belgilash
+          if [ -f "gradle.properties" ]; then
+            sed -i 's/^APP_PACKAGE=.*/APP_PACKAGE=uz.phoenix.messenger/g' gradle.properties
+          fi
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
       - name: Build Phoenix APK
-        env:
-          APP_ID: ${{ secrets.API_ID || '611335' }}
-          APP_HASH: ${{ secrets.API_HASH || 'd524b414d21f4d37f08684b1df41ac9c' }}
-          API_ID: ${{ secrets.API_ID || '611335' }}
-          API_HASH: ${{ secrets.API_HASH || 'd524b414d21f4d37f08684b1df41ac9c' }}
-          TELEGRAM_APP_ID: ${{ secrets.API_ID || '611335' }}
-          TELEGRAM_APP_HASH: ${{ secrets.API_HASH || 'd524b414d21f4d37f08684b1df41ac9c' }}
         run: ./gradlew assembleAfatDebug --no-daemon --stacktrace
 
       - name: Upload Phoenix APK
