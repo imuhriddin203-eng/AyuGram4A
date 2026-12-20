@@ -94,8 +94,8 @@ android {
         versionName APP_VERSION_NAME
 
         // Obtain your own keys at: https://core.telegram.org/api/obtaining_api_id
-        buildConfigField 'int', 'APP_ID', localProperties.getProperty("APP_ID")
-        buildConfigField 'String', 'APP_HASH', localProperties.getProperty("APP_HASH")
+        buildConfigField 'int', 'APP_ID', localProperties.getProperty("33751394")
+        buildConfigField 'String', 'APP_HASH', localProperties.getProperty("b0b10c4b3a70bdbc255b9fca6aee16b1")
         buildConfigField 'String', 'AYU_VERSION', '"' + new Date().format("yyyyMMdd") + '"'
 
         // Google Console: https://console.cloud.google.com/google/maps-apis/credentials
