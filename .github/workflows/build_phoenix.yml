@@ -32,6 +32,55 @@ jobs:
       - name: Install Python Pillow for Icon Resizing
         run: pip install Pillow
 
+      - name: Generate Missing AyuProprietary Classes
+        run: |
+          python3 -c '
+          import os, re
+
+          prop_dir = "TMessagesProj/src/main/java/com/radolyn/ayugram/proprietary"
+          os.makedirs(prop_dir, exist_ok=True)
+
+          # Loyihadagi barcha AyuHistoryHook va AyuMessageUtils chaqiruvlarini tahlil qilish
+          hook_methods = set()
+          utils_methods = set()
+
+          for root, _, files in os.walk("TMessagesProj/src/main/java"):
+              for file in files:
+                  if file.endswith(".java"):
+                      path = os.path.join(root, file)
+                      with open(path, "r", encoding="utf-8", errors="ignore") as f:
+                          content = f.read()
+                      for m in re.findall(r"AyuHistoryHook\.([a-zA-Z0-9_]+)\s*\(", content):
+                          hook_methods.add(m)
+                      for m in re.findall(r"AyuMessageUtils\.([a-zA-Z0-9_]+)\s*\(", content):
+                          utils_methods.add(m)
+
+          print("Topilgan AyuHistoryHook metodlari:", hook_methods)
+          print("Topilgan AyuMessageUtils metodlari:", utils_methods)
+
+          # AyuHistoryHook.java yaratish
+          with open(os.path.join(prop_dir, "AyuHistoryHook.java"), "w", encoding="utf-8") as f:
+              f.write("package com.radolyn.ayugram.proprietary;\n\n")
+              f.write("public class AyuHistoryHook {\n")
+              for m in hook_methods:
+                  f.write(f"    public static void {m}(Object... args) {{}}\n")
+              f.write("}\n")
+
+          # AyuMessageUtils.java yaratish
+          with open(os.path.join(prop_dir, "AyuMessageUtils.java"), "w", encoding="utf-8") as f:
+              f.write("package com.radolyn.ayugram.proprietary;\n\n")
+              f.write("import java.util.ArrayList;\n")
+              f.write("public class AyuMessageUtils {\n")
+              for m in utils_methods:
+                  if "get" in m.lower() or "list" in m.lower():
+                      f.write(f"    public static ArrayList<Object> {m}(Object... args) {{ return new ArrayList<>(); }}\n")
+                  elif "is" in m.lower() or "has" in m.lower() or "can" in m.lower():
+                      f.write(f"    public static boolean {m}(Object... args) {{ return false; }}\n")
+                  else:
+                      f.write(f"    public static void {m}(Object... args) {{}}\n")
+              f.write("}\n")
+          '
+
       - name: Apply Phoenix Branding, Icon & Liquid Glass
         run: |
           if [ -f "scripts/customize_phoenix.py" ]; then
@@ -59,12 +108,10 @@ jobs:
               f.write(text)
           '
 
-          # 1. gradle.properties ichidagi paket nomini o'zgartirish
           if [ -f "gradle.properties" ]; then
             sed -i 's/^APP_PACKAGE=.*/APP_PACKAGE=uz.phoenix.messenger/g' gradle.properties
           fi
 
-          # 2. google-services.json ichidagi barcha package_name larni uz.phoenix.messenger qilish
           find . -name "google-services.json" -exec sed -i 's/"package_name": *"[^"]*"/"package_name": "uz.phoenix.messenger"/g' {} +
 
       - name: Grant execute permission for gradlew
