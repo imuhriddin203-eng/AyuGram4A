@@ -32,7 +32,7 @@ jobs:
       - name: Install Python Pillow for Icon Resizing
         run: pip install Pillow
 
-      - name: Generate Missing AyuProprietary Classes
+      - name: Generate Accurate AyuProprietary Classes
         run: |
           python3 -c '
           import os, re
@@ -40,44 +40,59 @@ jobs:
           prop_dir = "TMessagesProj/src/main/java/com/radolyn/ayugram/proprietary"
           os.makedirs(prop_dir, exist_ok=True)
 
-          # Loyihadagi barcha AyuHistoryHook va AyuMessageUtils chaqiruvlarini tahlil qilish
-          hook_methods = set()
-          utils_methods = set()
+          # Loyihadagi barcha AyuHistoryHook va AyuMessageUtils ishlatilgan qatorlarni chop etish va tahlil qilish
+          hook_calls = {}
+          utils_calls = {}
 
           for root, _, files in os.walk("TMessagesProj/src/main/java"):
               for file in files:
-                  if file.endswith(".java"):
+                  if file.endswith(".java") and "proprietary" not in root:
                       path = os.path.join(root, file)
                       with open(path, "r", encoding="utf-8", errors="ignore") as f:
-                          content = f.read()
-                      for m in re.findall(r"AyuHistoryHook\.([a-zA-Z0-9_]+)\s*\(", content):
-                          hook_methods.add(m)
-                      for m in re.findall(r"AyuMessageUtils\.([a-zA-Z0-9_]+)\s*\(", content):
-                          utils_methods.add(m)
+                          lines = f.readlines()
+                      for idx, line in enumerate(lines):
+                          for m in re.finditer(r"AyuHistoryHook\.([a-zA-Z0-9_]+)\s*\(", line):
+                              name = m.group(1)
+                              is_assigned = "=" in line[:m.start()] or "return " in line[:m.start()] or "if (" in line[:m.start()]
+                              hook_calls[name] = hook_calls.get(name, False) or is_assigned
+                              print(f"[Hook] {file}:{idx+1} -> {line.strip()}")
+                          for m in re.finditer(r"AyuMessageUtils\.([a-zA-Z0-9_]+)\s*\(", line):
+                              name = m.group(1)
+                              prefix = line[:m.start()]
+                              if "String " in prefix or "setText(" in prefix or "append(" in prefix:
+                                  utils_calls[name] = "String"
+                              elif "int " in prefix or "long " in prefix:
+                                  utils_calls[name] = "int"
+                              elif "boolean " in prefix or "if (" in prefix or "if(" in prefix:
+                                  utils_calls[name] = "boolean"
+                              elif "=" in prefix or "return " in prefix:
+                                  utils_calls.setdefault(name, "Object")
+                              else:
+                                  utils_calls.setdefault(name, "void")
+                              print(f"[Utils] {file}:{idx+1} -> {line.strip()}")
 
-          print("Topilgan AyuHistoryHook metodlari:", hook_methods)
-          print("Topilgan AyuMessageUtils metodlari:", utils_methods)
-
-          # AyuHistoryHook.java yaratish
           with open(os.path.join(prop_dir, "AyuHistoryHook.java"), "w", encoding="utf-8") as f:
-              f.write("package com.radolyn.ayugram.proprietary;\n\n")
-              f.write("public class AyuHistoryHook {\n")
-              for m in hook_methods:
-                  f.write(f"    public static void {m}(Object... args) {{}}\n")
+              f.write("package com.radolyn.ayugram.proprietary;\n\npublic class AyuHistoryHook {\n")
+              for name, ret in hook_calls.items():
+                  if ret:
+                      f.write(f"    public static boolean {name}(Object... args) {{ return false; }}\n")
+                  else:
+                      f.write(f"    public static void {name}(Object... args) {{}}\n")
               f.write("}\n")
 
-          # AyuMessageUtils.java yaratish
           with open(os.path.join(prop_dir, "AyuMessageUtils.java"), "w", encoding="utf-8") as f:
-              f.write("package com.radolyn.ayugram.proprietary;\n\n")
-              f.write("import java.util.ArrayList;\n")
-              f.write("public class AyuMessageUtils {\n")
-              for m in utils_methods:
-                  if "get" in m.lower() or "list" in m.lower():
-                      f.write(f"    public static ArrayList<Object> {m}(Object... args) {{ return new ArrayList<>(); }}\n")
-                  elif "is" in m.lower() or "has" in m.lower() or "can" in m.lower():
-                      f.write(f"    public static boolean {m}(Object... args) {{ return false; }}\n")
+              f.write("package com.radolyn.ayugram.proprietary;\n\npublic class AyuMessageUtils {\n")
+              for name, rtype in utils_calls.items():
+                  if rtype == "String":
+                      f.write(f"    public static String {name}(Object... args) {{ return \"\"; }}\n")
+                  elif rtype == "int":
+                      f.write(f"    public static int {name}(Object... args) {{ return 0; }}\n")
+                  elif rtype == "boolean":
+                      f.write(f"    public static boolean {name}(Object... args) {{ return false; }}\n")
+                  elif rtype == "Object":
+                      f.write(f"    public static <T> T {name}(Object... args) {{ return null; }}\n")
                   else:
-                      f.write(f"    public static void {m}(Object... args) {{}}\n")
+                      f.write(f"    public static void {name}(Object... args) {{}}\n")
               f.write("}\n")
           '
 
@@ -118,7 +133,7 @@ jobs:
         run: chmod +x gradlew
 
       - name: Build Phoenix APK
-        run: ./gradlew assembleDebug --no-daemon --stacktrace
+        run: ./gradlew assembleBetaDebug --no-daemon --no-configuration-cache --stacktrace
 
       - name: Upload Phoenix APK
         uses: actions/upload-artifact@v4
