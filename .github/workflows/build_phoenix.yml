@@ -39,9 +39,20 @@ jobs:
           fi
 
       - name: Configure API Keys & Package Name
+        env:
+          SECRET_ID: ${{ secrets.API_ID }}
+          SECRET_HASH: ${{ secrets.API_HASH }}
         run: |
-          echo "APP_ID=${{ secrets.API_ID }}" >> local.properties
-          echo "APP_HASH=${{ secrets.API_HASH }}" >> local.properties
+          FINAL_ID="${SECRET_ID:-33751394}"
+          FINAL_HASH="${SECRET_HASH:-b0b10c4b3a70bdbc255b9fca6aee16b1}"
+          
+          cat <<EOF > local.properties
+          APP_ID=$FINAL_ID
+          APP_HASH=$FINAL_HASH
+          API_ID=$FINAL_ID
+          API_HASH=$FINAL_HASH
+          EOF
+          
           find TMessagesProj -name "build.gradle*" -exec sed -i 's/com.radolyn.ayugram/uz.phoenix.messenger/g' {} +
 
       - name: Grant execute permission for gradlew
