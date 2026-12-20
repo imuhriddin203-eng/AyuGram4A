@@ -40,7 +40,6 @@ jobs:
           prop_dir = "TMessagesProj/src/main/java/com/radolyn/ayugram/proprietary"
           os.makedirs(prop_dir, exist_ok=True)
 
-          # Loyihadagi barcha AyuHistoryHook va AyuMessageUtils ishlatilgan qatorlarni chop etish va tahlil qilish
           hook_calls = {}
           utils_calls = {}
 
@@ -53,9 +52,11 @@ jobs:
                       for idx, line in enumerate(lines):
                           for m in re.finditer(r"AyuHistoryHook\.([a-zA-Z0-9_]+)\s*\(", line):
                               name = m.group(1)
-                              is_assigned = "=" in line[:m.start()] or "return " in line[:m.start()] or "if (" in line[:m.start()]
-                              hook_calls[name] = hook_calls.get(name, False) or is_assigned
-                              print(f"[Hook] {file}:{idx+1} -> {line.strip()}")
+                              prefix = line[:m.start()]
+                              if "Pair" in prefix or "msgIDs" in prefix or "=" in prefix:
+                                  hook_calls[name] = "Pair"
+                              else:
+                                  hook_calls.setdefault(name, "void")
                           for m in re.finditer(r"AyuMessageUtils\.([a-zA-Z0-9_]+)\s*\(", line):
                               name = m.group(1)
                               prefix = line[:m.start()]
@@ -69,13 +70,12 @@ jobs:
                                   utils_calls.setdefault(name, "Object")
                               else:
                                   utils_calls.setdefault(name, "void")
-                              print(f"[Utils] {file}:{idx+1} -> {line.strip()}")
 
           with open(os.path.join(prop_dir, "AyuHistoryHook.java"), "w", encoding="utf-8") as f:
-              f.write("package com.radolyn.ayugram.proprietary;\n\npublic class AyuHistoryHook {\n")
-              for name, ret in hook_calls.items():
-                  if ret:
-                      f.write(f"    public static boolean {name}(Object... args) {{ return false; }}\n")
+              f.write("package com.radolyn.ayugram.proprietary;\n\nimport androidx.core.util.Pair;\n\npublic class AyuHistoryHook {\n")
+              for name, rtype in hook_calls.items():
+                  if rtype == "Pair":
+                      f.write(f"    public static Pair<Integer, Integer> {name}(Object... args) {{ return new Pair<>(0, 0); }}\n")
                   else:
                       f.write(f"    public static void {name}(Object... args) {{}}\n")
               f.write("}\n")
