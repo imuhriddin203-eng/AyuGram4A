@@ -38,25 +38,27 @@ jobs:
             python3 scripts/customize_phoenix.py
           fi
 
-      - name: Create API_KEYS & Configure Phoenix Package
+      - name: Patch build.gradle API Keys & Package Name
         env:
           SECRET_ID: ${{ secrets.API_ID }}
           SECRET_HASH: ${{ secrets.API_HASH }}
         run: |
-          FINAL_ID="${SECRET_ID:-611335}"
-          FINAL_HASH="${SECRET_HASH:-d524b414d21f4d37f08684b1df41ac9c}"
+          python3 -c '
+          import os, re
+          app_id = os.environ.get("SECRET_ID") or "611335"
+          app_hash = os.environ.get("SECRET_HASH") or "d524b414d21f4d37f08684b1df41ac9c"
+          
+          with open("TMessagesProj/build.gradle", "r", encoding="utf-8") as f:
+              text = f.read()
+          
+          text = re.sub(r"buildConfigField\s+\x27int\x27,\s*\x27APP_ID\x27,.*", f"buildConfigField \x27int\x27, \x27APP_ID\x27, \x27{app_id}\x27", text)
+          text = re.sub(r"buildConfigField\s+\x27String\x27,\s*\x27APP_HASH\x27,.*", f"buildConfigField \x27String\x27, \x27APP_HASH\x27, \x27\"{app_hash}\"\x27", text)
+          text = re.sub(r"resValue\s+\x27string\x27,\s*\x27MAPS_V2_API\x27,.*", "resValue \x27string\x27, \x27MAPS_V2_API\x27, \x27\"AIzaSyDummyPhoenixMapsKey12345\"\x27", text)
+          
+          with open("TMessagesProj/build.gradle", "w", encoding="utf-8") as f:
+              f.write(text)
+          '
 
-          # 1. TMessagesProj/build.gradle 87-qator kutayotgan aniq API_KEYS fayli
-          cat <<EOF > API_KEYS
-          APP_ID=$FINAL_ID
-          APP_HASH="$FINAL_HASH"
-          MAPS_V2_API="AIzaSyDummyPhoenixMapsKey12345"
-          SIGNING_KEY_STORE_PASSWORD=phoenix
-          SIGNING_KEY_ALIAS=phoenix
-          SIGNING_KEY_PASSWORD=phoenix
-          EOF
-
-          # 2. Paket nomini alohida ilova (uz.phoenix.messenger) qilib belgilash
           if [ -f "gradle.properties" ]; then
             sed -i 's/^APP_PACKAGE=.*/APP_PACKAGE=uz.phoenix.messenger/g' gradle.properties
           fi
